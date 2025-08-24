@@ -1,0 +1,137 @@
+<?php
+// Pastikan config.php sudah dipanggil dan user adalah Super Admin atau Admin Website
+if (session_status() == PHP_SESSION_NONE) {
+    session_start();
+}
+if (!isset($_SESSION['admin_id']) || !in_array($_SESSION['admin_role'], ['Super Admin', 'Admin Website'])) {
+    include '403.php'; // Halaman akses ditolak
+    exit();
+}
+
+// --- [FUNGSI BARU] Mengambil Data Dinamis dari Database ---
+
+// 1. Mengambil Total Post
+$total_posts_result = $conn->query("SELECT COUNT(id) as total FROM posts");
+$total_posts = $total_posts_result->fetch_assoc()['total'] ?? 0;
+
+// 2. Mengambil Total Halaman
+$total_pages_result = $conn->query("SELECT COUNT(id) as total FROM pages");
+$total_pages = $total_pages_result->fetch_assoc()['total'] ?? 0;
+
+// 3. Mengambil Data Analitik (Simulasi)
+// Di aplikasi nyata, data ini akan berasal dari sistem analitik terpisah atau tabel log.
+$pengunjung_hari_ini = 1250;
+$rata_rata_durasi = "3m 45s";
+
+// 4. Data Grafik Pengunjung 7 Hari Terakhir (Simulasi Dinamis)
+$chart_labels = [];
+$chart_data = [];
+for ($i = 6; $i >= 0; $i--) {
+    $date = date('D', strtotime("-$i days")); // Mendapatkan nama hari (Sen, Sel, dst.)
+    $chart_labels[] = $date;
+    // Data pengunjung acak untuk simulasi
+    $chart_data[] = rand(800, 1500);
+}
+
+// 5. Halaman Populer (Simulasi)
+// Di aplikasi nyata, Anda perlu kolom 'view_count' di tabel posts
+$popular_pages = [
+    ['slug' => '/beranda', 'views' => '12.4K'],
+    ['slug' => '/profil', 'views' => '9.8K'],
+    ['slug' => '/berita', 'views' => '7.1K'],
+];
+?>
+<main class="flex-1 p-6 md:p-8 overflow-y-auto">
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">Analitik Website</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-sm text-gray-500">Pengunjung Hari Ini</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-1"><?php echo number_format($pengunjung_hari_ini); ?></p>
+                </div>
+                <div class="bg-green-100 p-2 rounded-full">
+                    <i data-lucide="trending-up" class="w-6 h-6 text-green-600"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-sm text-gray-500">Total Post</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-1"><?php echo number_format($total_posts); ?></p>
+                </div>
+                <div class="bg-blue-100 p-2 rounded-full">
+                    <i data-lucide="file-pen-line" class="w-6 h-6 text-blue-600"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-sm text-gray-500">Total Halaman</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-1"><?php echo number_format($total_pages); ?></p>
+                </div>
+                <div class="bg-indigo-100 p-2 rounded-full">
+                    <i data-lucide="file-text" class="w-6 h-6 text-indigo-600"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-sm text-gray-500">Rata-rata Durasi</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-1"><?php echo $rata_rata_durasi; ?></p>
+                </div>
+                <div class="bg-orange-100 p-2 rounded-full">
+                    <i data-lucide="timer" class="w-6 h-6 text-orange-600"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Pengunjung Website (7 Hari Terakhir)</h3>
+            <div class="h-72">
+                <canvas id="visitorsChart"></canvas>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Halaman Populer</h3>
+            <ul class="space-y-3">
+                <?php foreach ($popular_pages as $page): ?>
+                <li class="flex justify-between items-center text-sm">
+                    <p class="text-gray-600"><?php echo htmlspecialchars($page['slug']); ?></p>
+                    <p class="font-semibold text-gray-800"><?php echo htmlspecialchars($page['views']); ?></p>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const visitorsCtx = document.getElementById('visitorsChart');
+    if (visitorsCtx) {
+        new Chart(visitorsCtx, {
+            type: 'line',
+            data: {
+                labels: <?php echo json_encode($chart_labels); ?>,
+                datasets: [{
+                    label: 'Pengunjung',
+                    data: <?php echo json_encode($chart_data); ?>,
+                    fill: true,
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    tension: 0.4,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true } },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+</script>
